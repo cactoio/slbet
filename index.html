@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SL Bet - Sports & Roleplay</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        sl: { bg: '#09090b', card: '#18181b', border: '#27272a', accent: '#6366f1', text: '#e4e4e7', win: '#22c55e', lose: '#ef4444' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #09090b; color: #e4e4e7; font-family: 'Inter', sans-serif; }
+        
+        /* Inputs & Controles */
+        .input-dark { background: #09090b; border: 1px solid #27272a; color: white; padding: 10px; border-radius: 8px; width: 100%; transition: 0.2s; font-size: 0.9rem; }
+        .input-dark:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2); }
+        
+        /* Botões */
+        .btn-primary { background: #6366f1; color: white; font-weight: 600; padding: 10px 20px; border-radius: 8px; transition: 0.2s; }
+        .btn-primary:hover { background: #4f46e5; }
+        .btn-secondary { background: #27272a; color: white; padding: 8px 16px; border-radius: 8px; font-size: 0.85rem; }
+        .btn-secondary:hover { background: #3f3f46; }
+
+        /* Odds */
+        .odd-btn { transition: all 0.2s; border: 1px solid #27272a; background: #18181b; border-radius: 6px; }
+        .odd-btn:hover { border-color: #6366f1; transform: translateY(-2px); }
+        .odd-btn.selected { background: #6366f1; color: white; border-color: #6366f1; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3); }
+        .odd-btn.selected .odd-val { color: #fff !important; }
+        
+        /* Disabled State for Closed Matches */
+        .match-closed { opacity: 0.6; pointer-events: none; filter: grayscale(100%); position: relative; }
+        .match-closed::after {
+            content: "EM ANDAMENTO / FECHADO";
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.8); color: white; font-weight: bold; padding: 10px 20px;
+            border-radius: 8px; border: 1px solid #ef4444; z-index: 10; font-size: 14px;
+        }
+
+        /* Abas */
+        .tab-btn { padding: 12px; font-size: 0.9rem; font-weight: 500; color: #71717a; border-bottom: 2px solid transparent; transition: 0.2s; }
+        .tab-btn:hover { color: #e4e4e7; }
+        .tab-btn.active { color: #6366f1; border-color: #6366f1; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #09090b; }
+        ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 3px; }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+    <section id="authScreen" class="flex items-center justify-center h-full bg-[url('https://images.unsplash.com/photo-1579952363873-27f3bade9f55?q=80&w=2670&auto=format&fit=crop')] bg-cover bg-center">
+        <div class="absolute inset-0 bg-black/90 backdrop-blur-sm"></div>
+        <div class="relative z-10 bg-[#18181b] p-8 rounded-2xl shadow-2xl border border-[#27272a] w-full max-w-md">
+            <div class="text-center mb-6">
+                <h1 class="text-3xl font-black text-white italic tracking-tighter"><span class="text-[#6366f1]">SL</span> BET</h1>
+                <p class="text-xs text-slate-500 uppercase tracking-widest mt-1">A casa oficial do servidor</p>
+            </div>
+
+            <div class="flex mb-6 bg-[#09090b] p-1 rounded-lg">
+                <button onclick="toggleAuth('login')" id="tabLogin" class="flex-1 py-2 text-sm font-bold rounded-md bg-[#27272a] text-white shadow">Login</button>
+                <button onclick="toggleAuth('register')" id="tabRegister" class="flex-1 py-2 text-sm font-bold rounded-md text-slate-500">Registrar</button>
+            </div>
+
+            <div id="formLogin" class="space-y-4">
+                <input type="text" id="logUser" class="input-dark" placeholder="Usuário">
+                <input type="password" id="logPass" class="input-dark" placeholder="Senha">
+                <button onclick="doLogin()" class="btn-primary w-full shadow-lg shadow-indigo-500/20">ENTRAR</button>
+            </div>
+
+            <div id="formRegister" class="hidden space-y-4">
+                <input type="text" id="regUser" class="input-dark" placeholder="Escolha seu Usuário">
+                <input type="password" id="regPass" class="input-dark" placeholder="Senha">
+                <input type="password" id="regPassConfirm" class="input-dark" placeholder="Confirmar Senha">
+                <button onclick="doRegister()" class="w-full bg-[#27272a] hover:bg-[#3f3f46] text-white font-bold py-2.5 rounded-lg transition">CRIAR CONTA</button>
+            </div>
+        </div>
+    </section>
+
+    <section id="adminPanel" class="hidden h-full flex flex-col bg-[#09090b]">
+        <header class="bg-[#18181b] border-b border-[#27272a] p-4 flex justify-between items-center">
+            <div class="font-black text-white italic"><span class="text-[#6366f1]">SL</span> ADMIN</div>
+            <button onclick="logout()" class="text-xs text-red-400 hover:text-white transition">Sair</button>
+        </header>
+
+        <div class="flex border-b border-[#27272a] bg-[#09090b]">
+            <button onclick="switchAdminTab('matches')" id="btnTabMatches" class="tab-btn active flex-1">Jogos & Resultados</button>
+            <button onclick="switchAdminTab('teams')" id="btnTabTeams" class="tab-btn flex-1">Times & Jogadores</button>
+            <button onclick="switchAdminTab('tournaments')" id="btnTabTournaments" class="tab-btn flex-1">Torneios</button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-6 max-w-6xl mx-auto w-full">
+            
+            <div id="admTabMatches" class="space-y-8">
+                <div class="bg-[#18181b] p-6 rounded-xl border border-[#27272a]">
+                    <h3 class="font-bold text-white mb-6 flex items-center gap-2 text-lg"><i data-lucide="plus-square" class="text-[#6366f1]"></i> Criar Novo Jogo</h3>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                        <div class="col-span-1">
+                            <label class="text-xs text-slate-500 mb-1 block">Torneio</label>
+                            <select id="selTournament" class="input-dark"></select>
+                        </div>
+                        <div class="col-span-1">
+                            <label class="text-xs text-slate-500 mb-1 block">Data/Hora</label>
+                            <input type="datetime-local" id="matchTime" class="input-dark">
+                        </div>
+                        <div class="col-span-1">
+                            <label class="text-xs text-slate-500 mb-1 block">Casa</label>
+                            <select id="selHome" class="input-dark" onchange="updatePlayerList()"></select>
+                        </div>
+                        <div class="col-span-1">
+                            <label class="text-xs text-slate-500 mb-1 block">Visitante</label>
+                            <select id="selAway" class="input-dark" onchange="updatePlayerList()"></select>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4 mt-6">
+                        <div class="bg-[#09090b] p-4 rounded-lg border border-[#27272a]">
+                            <h4 class="text-sm font-bold text-slate-300 mb-3 border-b border-[#27272a] pb-2">Mercados Principais</h4>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <div>
+                                    <span class="text-xs font-bold text-[#6366f1] block mb-2">Resultado (1x2)</span>
+                                    <div class="flex gap-2">
+                                        <input type="number" id="oddHome" placeholder="Casa" class="input-dark text-center">
+                                        <input type="number" id="oddDraw" placeholder="Emp" class="input-dark text-center">
+                                        <input type="number" id="oddAway" placeholder="Fora" class="input-dark text-center">
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between mb-2"><span class="text-xs font-bold text-slate-400">Dupla Chance</span> <input type="checkbox" id="chkDC" class="accent-[#6366f1]"></div>
+                                    <div class="flex gap-2">
+                                        <input type="number" id="odd1X" placeholder="1X" class="input-dark text-center">
+                                        <input type="number" id="odd12" placeholder="12" class="input-dark text-center">
+                                        <input type="number" id="oddX2" placeholder="X2" class="input-dark text-center">
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between mb-2"><span class="text-xs font-bold text-slate-400">Ambas Marcam</span> <input type="checkbox" id="chkBtts" class="accent-[#6366f1]"></div>
+                                    <div class="flex gap-2">
+                                        <input type="number" id="oddBttsYes" placeholder="Sim" class="input-dark text-center">
+                                        <input type="number" id="oddBttsNo" placeholder="Não" class="input-dark text-center">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-[#09090b] p-4 rounded-lg border border-[#27272a]">
+                            <div class="flex items-center gap-2 mb-3 border-b border-[#27272a] pb-2">
+                                <input type="checkbox" id="chkHtFt" class="accent-[#6366f1]">
+                                <h4 class="text-sm font-bold text-slate-300">Intervalo / Final do Jogo</h4>
+                            </div>
+                            <div class="grid grid-cols-3 md:grid-cols-9 gap-2">
+                                <input type="number" id="oddHH" placeholder="C/C" class="input-dark text-center text-xs">
+                                <input type="number" id="oddHD" placeholder="C/E" class="input-dark text-center text-xs">
+                                <input type="number" id="oddHA" placeholder="C/F" class="input-dark text-center text-xs">
+                                <input type="number" id="oddDH" placeholder="E/C" class="input-dark text-center text-xs">
+                                <input type="number" id="oddDD" placeholder="E/E" class="input-dark text-center text-xs">
+                                <input type="number" id="oddDA" placeholder="E/F" class="input-dark text-center text-xs">
+                                <input type="number" id="oddAH" placeholder="F/C" class="input-dark text-center text-xs">
+                                <input type="number" id="oddAD" placeholder="F/E" class="input-dark text-center text-xs">
+                                <input type="number" id="oddAA" placeholder="F/F" class="input-dark text-center text-xs">
+                            </div>
+                        </div>
+
+                        <div class="bg-[#09090b] p-4 rounded-lg border border-[#27272a]">
+                            <div class="flex items-center gap-2 mb-3 border-b border-[#27272a] pb-2">
+                                <input type="checkbox" id="chkPlayers" class="accent-[#6366f1]">
+                                <h4 class="text-sm font-bold text-slate-300">Mercado de Jogadores (Gols)</h4>
+                            </div>
+                            <p class="text-[10px] text-slate-500 mb-2">Selecione um jogador. O sistema cria auto: 1º Gol, Marca a Qlq Momento, 2+ Gols e Hat-trick.</p>
+                            
+                            <div class="flex gap-2 mb-2">
+                                <select id="selPlayerList" class="input-dark w-1/2"></select>
+                                <input type="number" id="oddAnytime" placeholder="Odd Gol Normal" class="input-dark w-1/4">
+                                <button onclick="addPlayerProp()" class="btn-secondary w-1/4">Adicionar</button>
+                            </div>
+                            <div id="playerPropsPreview" class="space-y-1"></div>
+                        </div>
+                    </div>
+
+                    <button onclick="createMatch()" class="btn-primary w-full mt-6">PUBLICAR JOGO</button>
+                </div>
+
+                <div>
+                    <h3 class="font-bold text-slate-400 mb-4 text-sm uppercase tracking-wider">Gestão de Jogos</h3>
+                    <div id="admMatchList" class="space-y-3"></div>
+                </div>
+            </div>
+
+            <div id="admTabTeams" class="hidden space-y-6">
+                <div class="bg-[#18181b] p-6 rounded-xl border border-[#27272a]">
+                    <h3 class="font-bold text-white mb-4">Cadastrar Time</h3>
+                    <input type="text" id="newTeamName" class="input-dark mb-2" placeholder="Nome do Time">
+                    <textarea id="newTeamPlayers" class="input-dark h-32 font-mono text-xs" placeholder="Cole a lista de jogadores (Um nome por linha)"></textarea>
+                    <button onclick="addTeam()" class="btn-primary w-full mt-2">Salvar Time</button>
+                </div>
+                <div id="teamList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            </div>
+
+            <div id="admTabTournaments" class="hidden space-y-6">
+                 <div class="bg-[#18181b] p-6 rounded-xl border border-[#27272a]">
+                    <h3 class="font-bold text-white mb-4">Novo Torneio</h3>
+                    <input type="text" id="newTourName" class="input-dark mb-2" placeholder="Nome (Ex: Copa Pistão)">
+                    <button onclick="addTournament()" class="btn-primary w-full mt-2">Salvar</button>
+                </div>
+                <div id="tourList" class="grid grid-cols-2 gap-2"></div>
+            </div>
+        </div>
+    </section>
+
+    <section id="userPanel" class="hidden h-full flex flex-col relative bg-[#09090b]">
+        <header class="h-16 border-b border-[#27272a] flex items-center justify-between px-4 md:px-8 bg-[#18181b]">
+            <div class="flex items-center gap-1 font-black italic text-xl tracking-tighter text-white">
+                <span class="text-[#6366f1]">SL</span> BET
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <button onclick="switchUserTab('feed')" id="navFeed" class="text-sm font-bold text-[#6366f1]">JOGOS</button>
+                <button onclick="switchUserTab('mybets')" id="navMyBets" class="text-sm font-bold text-slate-400 hover:text-white relative">
+                    MINHAS APOSTAS
+                    <span id="badgeOpenBets" class="hidden absolute -top-1 -right-2 w-2 h-2 bg-red-500 rounded-full"></span>
+                </button>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <div class="bg-[#27272a] px-3 py-1.5 rounded-lg border border-[#3f3f46] flex items-center gap-2">
+                    <span class="text-[#6366f1] font-bold text-xs">$</span>
+                    <span id="userBal" class="font-mono font-bold text-white text-sm">0.00</span>
+                </div>
+                <button onclick="logout()" class="text-slate-500 hover:text-white"><i data-lucide="log-out" size="16"></i></button>
+            </div>
+        </header>
+
+        <div class="flex-1 overflow-y-auto p-4 md:p-6 bg-[#09090b] relative pb-32">
+            
+            <div id="viewFeed">
+                <h2 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                    <i data-lucide="flame" class="text-orange-500" size="20"></i> Principais Jogos
+                </h2>
+                <div id="matchesFeed" class="grid gap-6 md:grid-cols-2 xl:grid-cols-3"></div>
+            </div>
+
+            <div id="viewMyBets" class="hidden max-w-3xl mx-auto">
+                <div class="flex border-b border-[#27272a] mb-6">
+                    <button onclick="filterMyBets('open')" id="tabMyBetsOpen" class="flex-1 py-3 font-bold border-b-2 border-[#6366f1] text-[#6366f1]">Em Aberto</button>
+                    <button onclick="filterMyBets('settled')" id="tabMyBetsSettled" class="flex-1 py-3 font-bold border-b-2 border-transparent text-slate-500">Resolvidas</button>
+                </div>
+                <div id="myBetsList" class="space-y-4"></div>
+            </div>
+
+        </div>
+
+        <div id="betSlip" class="fixed bottom-0 right-0 w-full md:w-96 bg-[#18181b] border-t md:border-l border-[#6366f1] shadow-2xl transform translate-y-full transition-transform duration-300 z-50 flex flex-col max-h-[85vh]">
+            <div onclick="toggleSlip()" class="bg-[#6366f1] p-3 flex justify-between items-center cursor-pointer hover:bg-[#4f46e5]">
+                <div class="font-bold text-white flex items-center gap-2 text-sm">
+                    <span class="bg-black text-[#6366f1] text-[10px] rounded px-1.5 py-0.5 font-bold" id="slipCount">0</span>
+                    BOLETIM DE APOSTAS
+                </div>
+                <i data-lucide="chevron-up" class="text-white" id="slipIcon"></i>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto p-4 bg-[#09090b]" id="slipItems"></div>
+
+            <div class="p-4 bg-[#18181b] border-t border-[#27272a]">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-xs text-slate-400">Odd Total</span>
+                    <span class="font-bold text-[#6366f1] text-lg" id="slipTotalOdd">1.00</span>
+                </div>
+                <div class="relative mb-3">
+                    <span class="absolute left-3 top-2.5 text-[#6366f1] font-bold">$</span>
+                    <input type="number" id="betAmount" oninput="calcReturn()" class="input-dark pl-8" placeholder="Valor">
+                </div>
+                <div class="flex justify-between items-center mb-4 text-xs">
+                    <span class="text-slate-400">Retorno Potencial</span>
+                    <span class="font-bold text-white text-base" id="slipReturn">$ 0.00</span>
+                </div>
+                <button onclick="placeBet()" class="btn-primary w-full">CONFIRMAR APOSTA</button>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        // --- DATABASE ---
+        const DB = {
+            users: JSON.parse(localStorage.getItem('sl_users')) || [],
+            teams: JSON.parse(localStorage.getItem('sl_teams')) || [],
+            tours: JSON.parse(localStorage.getItem('sl_tours')) || [],
+            matches: JSON.parse(localStorage.getItem('sl_matches')) || [],
+            bets: JSON.parse(localStorage.getItem('sl_bets')) || [],
+            currentUser: null
+        };
+        const save = (k) => localStorage.setItem('sl_'+k, JSON.stringify(DB[k]));
+
+        // --- STATE UI ---
+        let currentSlip = [];
+        let tempPlayerProps = []; // Para criação de jogo
+
+        // --- AUTH ---
+        function toggleAuth(t) {
+            document.getElementById('formLogin').classList.toggle('hidden', t!=='login');
+            document.getElementById('formRegister').classList.toggle('hidden', t!=='register');
+            document.getElementById('tabLogin').classList.toggle('bg-[#27272a]', t==='login');
+            document.getElementById('tabRegister').classList.toggle('bg-[#27272a]', t==='register');
+        }
+
+        function doRegister() {
+            const u = document.getElementById('regUser').value, p = document.getElementById('regPass').value, pc = document.getElementById('regPassConfirm').value;
+            if(!u || !p) return alert('Preencha tudo');
+            if(p!==pc) return alert('Senhas não batem');
+            if(DB.users.find(x=>x.user===u)) return alert('Usuário já existe');
+            DB.users.push({user:u, pass:p, balance:100.00});
+            save('users');
+            alert('Conta criada!'); toggleAuth('login');
+        }
+
+        function doLogin() {
+            const u = document.getElementById('logUser').value, p = document.getElementById('logPass').value;
+            if(u==='cactoil' && p==='cactoblud') { showScreen('adminPanel'); loadAdmin(); return; }
+            const user = DB.users.find(x=>x.user===u && x.pass===p);
+            if(user) { DB.currentUser = user; showScreen('userPanel'); loadUser(); } else alert('Dados incorretos');
+        }
+
+        function logout() { DB.currentUser=null; showScreen('authScreen'); document.getElementById('logPass').value=''; }
+        function showScreen(id) { document.querySelectorAll('section').forEach(s=>s.classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); }
+
+        // --- ADMIN LOGIC ---
+        function switchAdminTab(t) {
+            ['matches','teams','tournaments'].forEach(x => {
+                document.getElementById('admTab'+x.charAt(0).toUpperCase()+x.slice(1)).classList.add('hidden');
+                document.getElementById('btnTab'+x.charAt(0).toUpperCase()+x.slice(1)).classList.remove('active');
+            });
+            document.getElementById('admTab'+t.charAt(0).toUpperCase()+t.slice(1)).classList.remove('hidden');
+            document.getElementById('btnTab'+t.charAt(0).toUpperCase()+t.slice(1)).classList.add('active');
+        }
+
+        function loadAdmin() {
+            const render = (l, id) => document.getElementById(id).innerHTML = '<option value="">Selecione...</option>' + l.map(i=>`<option value="${i.id}">${i.name}</option>`).join('');
+            render(DB.tours, 'selTournament'); render(DB.teams, 'selHome'); render(DB.teams, 'selAway');
+            
+            document.getElementById('teamList').innerHTML = DB.teams.map(t=>`<div class="bg-[#18181b] p-3 rounded border border-[#27272a] flex justify-between"><b>${t.name}</b><span onclick="delTeam(${t.id})" class="text-red-500 cursor-pointer">X</span></div>`).join('');
+            document.getElementById('tourList').innerHTML = DB.tours.map(t=>`<div class="bg-[#18181b] p-3 rounded border border-[#27272a] flex justify-between"><b>${t.name}</b><span onclick="delTour(${t.id})" class="text-red-500 cursor-pointer">X</span></div>`).join('');
+            
+            // Render Match List with Settle & Close Option
+            document.getElementById('admMatchList').innerHTML = DB.matches.map(m => {
+                const home = DB.teams.find(t=>t.id==m.homeId)?.name || '?';
+                const away = DB.teams.find(t=>t.id==m.awayId)?.name || '?';
+                
+                // Se já finalizado
+                if(m.finished) return `<div class="bg-slate-900 opacity-50 p-3 rounded border border-slate-700 flex justify-between text-xs"><span>${home} x ${away} (Encerrado - Venc: ${m.result})</span></div>`;
+
+                return `
+                <div class="bg-[#18181b] p-4 rounded-lg border border-[#27272a]">
+                    <div class="flex justify-between items-center mb-3">
+                        <span class="font-bold text-white text-sm">${home} x ${away}</span>
+                        <div class="flex gap-2">
+                             <button onclick="toggleMatchStatus(${m.id})" class="text-[10px] font-bold px-2 py-1 rounded border ${m.bettingClosed ? 'bg-orange-900 border-orange-500 text-orange-200' : 'bg-green-900 border-green-500 text-green-200'}">
+                                ${m.bettingClosed ? 'ABRIR APOSTAS' : 'FECHAR APOSTAS'}
+                            </button>
+                            <button onclick="delMatch(${m.id})" class="text-red-500 text-xs hover:underline">Deletar</button>
+                        </div>
+                    </div>
+                    <div class="bg-[#09090b] p-2 rounded flex gap-2 items-center">
+                        <span class="text-xs text-[#6366f1] font-bold">Encerrar Jogo:</span>
+                        <select id="res-${m.id}" class="bg-[#18181b] text-xs text-white p-1 rounded border border-[#27272a]">
+                            <option value="">Quem Ganhou?</option>
+                            <option value="home">${home}</option>
+                            <option value="draw">Empate</option>
+                            <option value="away">${away}</option>
+                        </select>
+                        <button onclick="settleMatch(${m.id})" class="bg-[#6366f1] text-white text-xs px-3 py-1 rounded font-bold hover:bg-[#4f46e5]">Pagar</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        // --- MATCH CREATION UTILS ---
+        function updatePlayerList() {
+            const hId = document.getElementById('selHome').value;
+            const aId = document.getElementById('selAway').value;
+            const select = document.getElementById('selPlayerList');
+            select.innerHTML = '<option>Selecione Jogador</option>';
+            
+            if(hId) {
+                const h = DB.teams.find(x=>x.id==hId);
+                h.players.split('\n').forEach(p => { if(p.trim()) select.innerHTML += `<option value="${p.trim()} (Casa)">${p.trim()} (${h.name})</option>`; });
+            }
+            if(aId) {
+                const a = DB.teams.find(x=>x.id==aId);
+                a.players.split('\n').forEach(p => { if(p.trim()) select.innerHTML += `<option value="${p.trim()} (Fora)">${p.trim()} (${a.name})</option>`; });
+            }
+        }
+
+        function addPlayerProp() {
+            const p = document.getElementById('selPlayerList').value;
+            const odd = parseFloat(document.getElementById('oddAnytime').value);
+            if(!p || !odd) return;
+            
+            tempPlayerProps.push({
+                name: p,
+                anytime: odd,
+                first: odd * 3.5, // Auto-calc simulado
+                brace: odd * 2.8,
+                hattrick: odd * 8.0
+            });
+            
+            document.getElementById('playerPropsPreview').innerHTML = tempPlayerProps.map(x => 
+                `<div class="text-[10px] bg-[#27272a] p-1 rounded flex justify-between text-slate-300"><span>${x.name}</span> <span>Odd: ${x.anytime}</span></div>`
+            ).join('');
+        }
+
+        function createMatch() {
+            const tid=document.getElementById('selTournament').value, hId=document.getElementById('selHome').value, aId=document.getElementById('selAway').value, time=document.getElementById('matchTime').value;
+            if(!tid || !hId || !aId) return alert('Dados incompletos');
+
+            const markets = [];
+            const get = (id) => parseFloat(document.getElementById(id).value) || 1.01;
+
+            // 1. Principal
+            markets.push({ id:'1x2', name:'Resultado', opts:[{id:'home',n:'Casa',o:get('oddHome')},{id:'draw',n:'Empate',o:get('oddDraw')},{id:'away',n:'Fora',o:get('oddAway')}] });
+
+            // 2. Dupla Chance
+            if(document.getElementById('chkDC').checked) {
+                markets.push({ id:'dc', name:'Dupla Chance', opts:[{id:'1x',n:'Casa/Empate',o:get('odd1X')},{id:'12',n:'Casa/Fora',o:get('odd12')},{id:'x2',n:'Empate/Fora',o:get('oddX2')}] });
+            }
+            // 3. BTTS
+            if(document.getElementById('chkBtts').checked) {
+                markets.push({ id:'btts', name:'Ambas Marcam', opts:[{id:'yes',n:'Sim',o:get('oddBttsYes')},{id:'no',n:'Não',o:get('oddBttsNo')}] });
+            }
+            // 4. HT/FT
+            if(document.getElementById('chkHtFt').checked) {
+                 const opts = [
+                    {id:'hh',n:'C/C',o:get('oddHH')}, {id:'hd',n:'C/E',o:get('oddHD')}, {id:'ha',n:'C/F',o:get('oddHA')},
+                    {id:'dh',n:'E/C',o:get('oddDH')}, {id:'dd',n:'E/E',o:get('oddDD')}, {id:'da',n:'E/F',o:get('oddDA')},
+                    {id:'ah',n:'F/C',o:get('oddAH')}, {id:'ad',n:'F/E',o:get('oddAD')}, {id:'aa',n:'F/F',o:get('oddAA')}
+                 ];
+                 markets.push({ id:'htft', name:'Intervalo/Final', opts: opts });
+            }
+            // 5. Players
+            if(document.getElementById('chkPlayers').checked && tempPlayerProps.length > 0) {
+                tempPlayerProps.forEach(p => {
+                    markets.push({
+                        id: 'player_'+p.name.replace(/\s/g,''),
+                        name: p.name,
+                        opts: [
+                            {id:'anytime', n:'Marcar a Qlq Momento', o:p.anytime},
+                            {id:'first', n:'Primeiro a Marcar', o:p.first},
+                            {id:'brace', n:'2+ Gols', o:p.brace},
+                            {id:'hattrick', n:'Hat-Trick', o:p.hattrick}
+                        ]
+                    });
+                });
+            }
+
+            // ADDED: bettingClosed property
+            DB.matches.push({id:Date.now(), tourId:tid, homeId:hId, awayId:aId, time, markets, finished:false, bettingClosed: false});
+            save('matches'); tempPlayerProps = []; loadAdmin(); alert('Jogo Criado!');
+        }
+
+        function toggleMatchStatus(id) {
+            const m = DB.matches.find(x => x.id === id);
+            if(m) {
+                m.bettingClosed = !m.bettingClosed;
+                save('matches');
+                loadAdmin();
+            }
+        }
+
+        // --- ADMIN SETTLEMENT ---
+        function settleMatch(mid) {
+            const result = document.getElementById('res-'+mid).value; // 'home', 'draw', 'away'
+            if(!result) return alert('Selecione o vencedor');
+            if(!confirm('Isso vai pagar as apostas e fechar o jogo. Confirmar?')) return;
+
+            // 1. Update Match
+            const mIdx = DB.matches.findIndex(x=>x.id===mid);
+            DB.matches[mIdx].finished = true;
+            DB.matches[mIdx].result = result;
+            DB.matches[mIdx].bettingClosed = true; // Ensure closed
+            save('matches');
+
+            // 2. Process Bets
+            DB.bets.forEach(bet => {
+                if(bet.status !== 'open') return;
+                
+                // Filter parts of this bet related to this match
+                const matchSelections = bet.selections.filter(s => s.matchId === mid);
+                if(matchSelections.length === 0) return; // Bet not related to this match
+
+                // Simple Logic: Only processing 1x2 market for auto-settle in this MVP
+                let failed = false;
+                matchSelections.forEach(sel => {
+                    if(sel.marketId === '1x2') {
+                        if(sel.selectionId !== result) failed = true;
+                    }
+                    // For other markets, we assume admin handles manually or logic is too complex for this snippet
+                });
+
+                if(failed) {
+                    bet.status = 'lost';
+                } else {
+                     // Check if all legs of the bet are settled
+                      if(bet.selections.length === 1 && matchSelections[0].marketId === '1x2') {
+                          bet.status = 'won';
+                          const user = DB.users.find(u=>u.user === bet.userId);
+                          if(user) user.balance += bet.potentialWin;
+                      } else {
+                          bet.status = 'lost'; // Fail safe
+                      }
+                }
+            });
+            save('bets');
+            save('users');
+            loadAdmin();
+            alert('Jogo encerrado e pagamentos processados (Lógica 1x2 aplicada).');
+        }
+
+        function addTeam() { DB.teams.push({id:Date.now(), name:document.getElementById('newTeamName').value, players:document.getElementById('newTeamPlayers').value}); save('teams'); loadAdmin(); }
+        function addTournament() { DB.tours.push({id:Date.now(), name:document.getElementById('newTourName').value}); save('tours'); loadAdmin(); }
+        function delMatch(id) { DB.matches=DB.matches.filter(x=>x.id!==id); save('matches'); loadAdmin(); }
+        function delTeam(id) { DB.teams=DB.teams.filter(x=>x.id!==id); save('teams'); loadAdmin(); }
+        function delTour(id) { DB.tours=DB.tours.filter(x=>x.id!==id); save('tours'); loadAdmin(); }
+
+        // --- USER UI ---
+        function loadUser() {
+            document.getElementById('userBal').innerText = DB.currentUser.balance.toFixed(2);
+            renderMatches();
+        }
+
+        function switchUserTab(tab) {
+            document.getElementById('viewFeed').classList.toggle('hidden', tab!=='feed');
+            document.getElementById('viewMyBets').classList.toggle('hidden', tab!=='mybets');
+            document.getElementById('navFeed').className = tab==='feed' ? 'text-sm font-bold text-[#6366f1]' : 'text-sm font-bold text-slate-400 hover:text-white';
+            document.getElementById('navMyBets').className = tab==='mybets' ? 'text-sm font-bold text-[#6366f1]' : 'text-sm font-bold text-slate-400 hover:text-white';
+            if(tab==='mybets') filterMyBets('open');
+        }
+
+        function renderMatches() {
+            const c = document.getElementById('matchesFeed');
+            if(DB.matches.length===0) return c.innerHTML='<p class="text-slate-500">Sem jogos.</p>';
+            
+            c.innerHTML = DB.matches.filter(x=>!x.finished).map(m => {
+                const h = DB.teams.find(t=>t.id==m.homeId);
+                const a = DB.teams.find(t=>t.id==m.awayId);
+                const tour = DB.tours.find(t=>t.id==m.tourId);
+                
+                // Group Markets
+                const main = m.markets.filter(k => ['1x2','dc','btts'].includes(k.id));
+                const htft = m.markets.find(k => k.id==='htft');
+                const players = m.markets.filter(k => k.id.startsWith('player_'));
+
+                // ADDED: Class for closed betting
+                const closedClass = m.bettingClosed ? 'match-closed' : '';
+
+                return `
+                <div class="bg-[#18181b] border border-[#27272a] rounded-xl overflow-hidden hover:border-[#6366f1] transition group ${closedClass}">
+                    <div class="bg-[#27272a] px-4 py-2 flex justify-between text-xs font-bold text-[#6366f1] uppercase">
+                        <span>${tour?.name}</span>
+                        <span class="text-slate-400">${new Date(m.time).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span>
+                    </div>
+                    <div class="p-5">
+                        <div class="flex justify-between items-center mb-6">
+                            <span class="text-white font-bold text-lg">${h.name}</span>
+                            <span class="text-slate-600 font-bold text-xs">VS</span>
+                            <span class="text-white font-bold text-lg">${a.name}</span>
+                        </div>
+                        
+                        <div class="space-y-4">
+                            ${main.map(mk => `
+                                <div>
+                                    <p class="text-[10px] text-slate-500 font-bold uppercase mb-1">${mk.name}</p>
+                                    <div class="grid grid-cols-${mk.opts.length} gap-1">
+                                        ${mk.opts.map(o => `<button id="btn-${m.id}-${mk.id}-${o.id}" onclick="togSel(${m.id},'${mk.id}','${o.id}',${o.o},'${h.name}x${a.name}','${mk.name}:${o.n}')" class="odd-btn text-xs py-2"><span class="block text-slate-400 mb-0.5 text-[10px]">${o.n}</span><span class="odd-val text-[#6366f1] font-bold">${o.o.toFixed(2)}</span></button>`).join('')}
+                                    </div>
+                                </div>
+                            `).join('')}
+
+                            ${htft ? `
+                            <div class="mt-2">
+                                <p class="text-[10px] text-slate-500 font-bold uppercase mb-1">Intervalo / Final</p>
+                                <div class="grid grid-cols-3 gap-1">
+                                    ${htft.opts.map(o => `<button id="btn-${m.id}-${htft.id}-${o.id}" onclick="togSel(${m.id},'${htft.id}','${o.id}',${o.o},'${h.name}x${a.name}','HT/FT:${o.n}')" class="odd-btn text-[10px] py-1 text-slate-300 hover:text-white">${o.n} <span class="text-[#6366f1] font-bold">${o.o}</span></button>`).join('')}
+                                </div>
+                            </div>` : ''}
+
+                            ${players.length > 0 ? `
+                            <div class="mt-4 pt-4 border-t border-[#27272a]">
+                                <p class="text-[10px] text-slate-500 font-bold uppercase mb-2">Jogadores (Especiais)</p>
+                                <div class="space-y-2">
+                                    ${players.map(pl => `
+                                        <div class="bg-[#09090b] p-2 rounded border border-[#27272a]">
+                                            <div class="text-xs text-white font-bold mb-1">${pl.name}</div>
+                                            <div class="grid grid-cols-4 gap-1">
+                                                ${pl.opts.map(o => `<button id="btn-${m.id}-${pl.id}-${o.id}" onclick="togSel(${m.id},'${pl.id}','${o.id}',${o.o},'${h.name}x${a.name}','${pl.name}:${o.n}')" class="odd-btn text-[9px] py-1 flex flex-col items-center"><span class="text-slate-500">${o.n.split(' ')[0]}</span><span class="text-[#6366f1] font-bold">${o.o.toFixed(1)}</span></button>`).join('')}
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>` : ''}
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        // --- MY BETS LOGIC ---
+        function filterMyBets(status) { // 'open' or 'settled'
+            const tabOpen = document.getElementById('tabMyBetsOpen');
+            const tabSettled = document.getElementById('tabMyBetsSettled');
+            
+            if(status==='open') {
+                tabOpen.classList.add('border-[#6366f1]', 'text-[#6366f1]'); tabOpen.classList.remove('border-transparent', 'text-slate-500');
+                tabSettled.classList.remove('border-[#6366f1]', 'text-[#6366f1]'); tabSettled.classList.add('border-transparent', 'text-slate-500');
+            } else {
+                tabSettled.classList.add('border-[#6366f1]', 'text-[#6366f1]'); tabSettled.classList.remove('border-transparent', 'text-slate-500');
+                tabOpen.classList.remove('border-[#6366f1]', 'text-[#6366f1]'); tabOpen.classList.add('border-transparent', 'text-slate-500');
+            }
+
+            const list = DB.bets.filter(b => b.userId === DB.currentUser.user && (status==='open' ? b.status==='open' : b.status!=='open'));
+            const container = document.getElementById('myBetsList');
+
+            if(list.length === 0) return container.innerHTML = '<div class="text-center text-slate-500 py-10">Nenhuma aposta encontrada.</div>';
+
+            container.innerHTML = list.reverse().map(b => `
+                <div class="bg-[#18181b] rounded-lg border-l-4 ${b.status==='won'?'border-green-500':b.status==='lost'?'border-red-500':'border-slate-500'} p-4 shadow-lg relative overflow-hidden">
+                    <div class="flex justify-between items-start mb-3">
+                        <div>
+                            <span class="text-[10px] text-slate-500 font-bold uppercase tracking-wider block mb-1">Bilhete #${b.id.toString().slice(-4)}</span>
+                            <div class="text-xs text-white font-mono">${new Date(b.date).toLocaleString()}</div>
+                        </div>
+                        <div class="text-right">
+                             <div class="text-xs text-slate-400">Retorno</div>
+                             <div class="text-sm font-bold ${b.status==='won'?'text-green-400':b.status==='lost'?'text-red-400':'text-[#6366f1]'}">$ ${b.return.toFixed(2)}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-2 mb-3 bg-[#09090b] p-2 rounded">
+                        ${b.selections.map(s => `
+                            <div class="flex justify-between text-xs">
+                                <span class="text-slate-300">${s.desc}</span>
+                                <span class="font-bold text-[#6366f1]">${s.odd.toFixed(2)}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                    
+                    <div class="flex justify-between items-center text-xs border-t border-[#27272a] pt-2">
+                        <span class="text-slate-500">Apostado: <b class="text-white">$ ${b.stake.toFixed(2)}</b></span>
+                        <span class="uppercase font-bold ${b.status==='won'?'text-green-500':b.status==='lost'?'text-red-500':'text-yellow-500'}">${b.status === 'open' ? 'Em Andamento' : b.status === 'won' ? 'Vitoria' : 'Derrota'}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- BETTING ENGINE ---
+        function togSel(mid, mkid, selid, odd, mname, desc) {
+            // Check if user is removing an existing selection
+            const idx = currentSlip.findIndex(x=>x.mid===mid && x.mkid===mkid);
+            if(idx>-1) {
+                const old = currentSlip[idx];
+                document.getElementById(`btn-${old.mid}-${old.mkid}-${old.selid}`).classList.remove('selected');
+                currentSlip.splice(idx,1);
+                if(old.selid===selid) { updateSlip(); return; } // Just toggling off
+            }
+
+            // --- CONFLICT CHECK (MODIFICADO) ---
+            // Verifica se já existe aposta para este jogo no slip
+            const existingBetOnMatch = currentSlip.find(s => s.mid === mid);
+
+            if (existingBetOnMatch) {
+                // Regra específica solicitada: Não permitir 1x2 e Dupla Chance juntos
+                // Se o mercado atual for 1x2 e já existir DC
+                if (mkid === '1x2' && existingBetOnMatch.mkid === 'dc') {
+                    return alert("CONFLITO: Você não pode combinar Resultado Final com Dupla Chance no mesmo jogo. Anule a anterior para selecionar esta.");
+                }
+                // Se o mercado atual for DC e já existir 1x2
+                if (mkid === 'dc' && existingBetOnMatch.mkid === '1x2') {
+                    return alert("CONFLITO: Você não pode combinar Dupla Chance com Resultado Final no mesmo jogo. Anule a anterior para selecionar esta.");
+                }
+
+                // (Opcional) Regra geral para impedir qualquer combinação no mesmo jogo (comum em casas simples)
+                // if (existingBetOnMatch) return alert("Apenas uma seleção por jogo permitida.");
+            }
+
+            // Add new
+            const btn = document.getElementById(`btn-${mid}-${mkid}-${selid}`);
+            if(btn) btn.classList.add('selected');
+            currentSlip.push({mid, mkid, selid, odd, mname, desc});
+            updateSlip();
+            if(document.getElementById('betSlip').classList.contains('translate-y-full')) toggleSlip();
+        }
+
+        function updateSlip() {
+            document.getElementById('slipCount').innerText = currentSlip.length;
+            const items = document.getElementById('slipItems');
+            if(currentSlip.length===0) { items.innerHTML = '<p class="text-center text-slate-500 text-xs mt-10">Selecione uma cotação.</p>'; } 
+            else {
+                items.innerHTML = currentSlip.map((s,i) => `
+                    <div class="bg-[#09090b] p-3 rounded mb-2 border border-[#27272a] flex justify-between items-center">
+                        <div>
+                            <div class="text-[10px] text-slate-500">${s.mname}</div>
+                            <div class="text-xs font-bold text-white">${s.desc}</div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-[#6366f1] font-bold text-xs bg-[#18181b] px-2 py-1 rounded">${s.odd.toFixed(2)}</span>
+                            <button onclick="rmSlip(${i})" class="text-slate-600 hover:text-red-500">x</button>
+                        </div>
+                    </div>`).join('');
+            }
+            let total = 1; currentSlip.forEach(x=>total*=x.odd);
+            document.getElementById('slipTotalOdd').innerText = total.toFixed(2);
+            calcReturn();
+        }
+
+        function rmSlip(i) {
+            const s = currentSlip[i];
+            document.getElementById(`btn-${s.mid}-${s.mkid}-${s.selid}`).classList.remove('selected');
+            currentSlip.splice(i,1); updateSlip();
+        }
+
+        function calcReturn() {
+            const v = parseFloat(document.getElementById('betAmount').value)||0;
+            const o = parseFloat(document.getElementById('slipTotalOdd').innerText);
+            document.getElementById('slipReturn').innerText = '$ '+(v*o).toFixed(2);
+        }
+
+        function placeBet() {
+            const v = parseFloat(document.getElementById('betAmount').value)||0;
+            const o = parseFloat(document.getElementById('slipTotalOdd').innerText);
+            if(v<=0 || v>DB.currentUser.balance) return alert('Saldo inválido');
+            if(currentSlip.length===0) return alert('Selecione apostas');
+
+            // Verificar se algum jogo fechou enquanto o usuário escolhia
+            const hasClosed = currentSlip.some(s => {
+                const m = DB.matches.find(match => match.id === s.mid);
+                return m && m.bettingClosed;
+            });
+
+            if(hasClosed) return alert("Um ou mais jogos selecionados já encerraram as apostas. Remova-os do boletim.");
+
+            DB.currentUser.balance -= v;
+            const uIdx = DB.users.findIndex(u=>u.user===DB.currentUser.user);
+            DB.users[uIdx] = DB.currentUser;
+
+            const newBet = {
+                id: Date.now(),
+                userId: DB.currentUser.user,
+                date: new Date(),
+                stake: v,
+                totalOdd: o,
+                return: v*o,
+                status: 'open',
+                selections: currentSlip.map(s => ({ matchId: s.mid, marketId: s.mkid, selectionId: s.selid, odd: s.odd, desc: s.desc }))
+            };
+
+            DB.bets.push(newBet);
+            save('bets'); save('users');
+
+            // Reset UI
+            currentSlip.forEach(s => document.getElementById(`btn-${s.mid}-${s.mkid}-${s.selid}`).classList.remove('selected'));
+            currentSlip = [];
+            updateSlip(); toggleSlip(); loadUser();
+            alert('Aposta confirmada!');
+            switchUserTab('mybets'); // Leva pra tela de apostas
+        }
+
+        function toggleSlip() {
+            const el = document.getElementById('betSlip');
+            el.classList.toggle('translate-y-full');
+            document.getElementById('slipIcon').style.transform = el.classList.contains('translate-y-full') ? 'rotate(0)' : 'rotate(180deg)';
+        }
+
+        window.onload = () => { lucide.createIcons(); if(localStorage.getItem('sl_users')) toggleAuth('login'); }
+    </script>
+</body>
+</html>
